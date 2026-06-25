@@ -1,4 +1,5 @@
 import type { Difficulty } from './types';
+import { mulberry32, seedToNum } from './generate';
 
 export type Language = 'javascript' | 'python' | 'go' | 'css';
 
@@ -80,7 +81,8 @@ const SNIPPETS: Record<Language, Record<Difficulty, string[]>> = {
   },
 };
 
-export function randomSnippet(lang: Language, difficulty: Difficulty): string {
+export function randomSnippet(lang: Language, difficulty: Difficulty, seed?: number | string): string {
   const pool = SNIPPETS[lang][difficulty];
-  return pool[Math.floor(Math.random() * pool.length)];
+  const r = seed === undefined ? Math.random() : mulberry32(seedToNum(seed))();
+  return pool[Math.floor(r * pool.length)];
 }

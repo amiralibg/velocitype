@@ -96,6 +96,7 @@ export default function BossMode({ difficulty, onFinish, onQuit }: ModeProps) {
         statLabel: "Damage dealt",
         statValue: `${damage} HP`,
         score: damage + wpm,
+        timeline: engineRef.current.getTimeline(),
       });
     }, 2300);
   }

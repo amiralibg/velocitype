@@ -29,6 +29,7 @@ export default function ClassicMode({ difficulty, onFinish, onQuit }: ModeProps)
           statLabel: 'Characters',
           statValue: `${paragraph.length}`,
           score: Math.round(wpm * (accuracy / 100)),
+          timeline: engineRef.current.getTimeline(),
         });
       }, 450);
     },

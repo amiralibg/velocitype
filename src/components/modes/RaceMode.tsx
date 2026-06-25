@@ -133,6 +133,7 @@ export default function RaceMode({ difficulty, onFinish, onQuit }: ModeProps) {
         statLabel: 'Distance',
         statValue: `${km.toFixed(2)} km`,
         score: Math.round(meters),
+        timeline: engineRef.current.getTimeline(),
       });
     }, 2200);
   }, [onFinish, tuning.goalKm]);

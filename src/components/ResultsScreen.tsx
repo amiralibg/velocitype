@@ -1,12 +1,14 @@
 import { useEffect, useState } from 'react';
 import type { CSSProperties } from 'react';
 import type { GameResult } from '../lib/types';
+import type { XpAward } from '../lib/storage';
 import { formatTime } from '../lib/scoring';
 import { sfx } from '../lib/sfx';
 
 interface ResultsScreenProps {
   result: GameResult;
   isNewBest: boolean;
+  xpAward: XpAward | null;
   onPlayAgain: () => void;
   onChangeMode: () => void;
 }
@@ -36,9 +38,10 @@ function useCountUp(target: number, delayMs = 250): number {
   return value;
 }
 
-export default function ResultsScreen({ result, isNewBest, onPlayAgain, onChangeMode }: ResultsScreenProps) {
+export default function ResultsScreen({ result, isNewBest, xpAward, onPlayAgain, onChangeMode }: ResultsScreenProps) {
   const wpm = useCountUp(result.wpm);
   const score = useCountUp(result.score, 550);
+  const xp = useCountUp(xpAward?.gained ?? 0, 700);
 
   const stats = [
     { label: 'Accuracy', value: `${result.accuracy}%` },
@@ -95,14 +98,24 @@ export default function ResultsScreen({ result, isNewBest, onPlayAgain, onChange
             </div>
           </div>
 
-          {isNewBest && (
-            <p
-              className="animate-pop-in mt-6 inline-block bg-volt px-4 py-1.5 font-mono text-xs font-bold uppercase tracking-[0.3em] text-coal"
-              style={{ animationDelay: '0.6s' }}
-            >
-              ★ new best score
-            </p>
-          )}
+          <div className="mt-6 flex flex-wrap items-center gap-3">
+            {isNewBest && (
+              <p
+                className="animate-pop-in inline-block bg-volt px-4 py-1.5 font-mono text-xs font-bold uppercase tracking-[0.3em] text-coal"
+                style={{ animationDelay: '0.6s' }}
+              >
+                ★ new best score
+              </p>
+            )}
+            {xpAward?.leveledUp && (
+              <p
+                className="animate-pop-in inline-block border border-volt px-4 py-1.5 font-mono text-xs font-bold uppercase tracking-[0.3em] text-volt"
+                style={{ animationDelay: '0.7s' }}
+              >
+                ▲ level {xpAward.level}
+              </p>
+            )}
+          </div>
         </div>
       </div>
 
@@ -127,6 +140,11 @@ export default function ResultsScreen({ result, isNewBest, onPlayAgain, onChange
           style={{ '--d': '0.75s' } as CSSProperties}
         >
           score&nbsp;·&nbsp;<span className="tabular text-lg font-bold text-ink">{score}</span>
+          {xpAward && xpAward.gained > 0 && (
+            <>
+              &nbsp;&nbsp;·&nbsp;&nbsp;+<span className="tabular text-lg font-bold text-volt">{xp}</span>&nbsp;xp
+            </>
+          )}
         </p>
         <div className="animate-rise-in flex w-full gap-3 md:w-auto" style={{ '--d': '0.85s' } as CSSProperties}>
           <button

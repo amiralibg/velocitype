@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { CSSProperties } from 'react';
 import type { Difficulty, Mode } from '../lib/types';
-import { getBest } from '../lib/storage';
+import { getBest, getProfile, levelProgress } from '../lib/storage';
 import { sfx } from '../lib/sfx';
 
 interface MainMenuProps {
@@ -48,6 +48,7 @@ const TITLE = 'VELOCITYPE';
 
 export default function MainMenu({ difficulty, onDifficultyChange, onSelectMode }: MainMenuProps) {
   const [muted, setMuted] = useState(sfx.muted);
+  const { level, into, needed } = levelProgress(getProfile().totalXp);
 
   return (
     <div className="mx-auto flex min-h-full max-w-6xl flex-col px-5 py-6 md:px-10 md:py-7">
@@ -107,9 +108,17 @@ export default function MainMenu({ difficulty, onDifficultyChange, onSelectMode 
           <p className="text-base text-mute md:text-lg">
             Five games. One keyboard. <span className="text-ink">How fast are you really?</span>
           </p>
-          <p className="font-mono text-[11px] uppercase tracking-[0.25em] text-mute">
-            difficulty&nbsp;·&nbsp;<span className="text-volt">{difficulty}</span>
-          </p>
+          <div className="flex items-center gap-3 font-mono text-[11px] uppercase tracking-[0.25em] text-mute">
+            <span>
+              level&nbsp;·&nbsp;<span className="text-volt">{level}</span>
+            </span>
+            <span className="block h-1 w-24 overflow-hidden bg-zinc-800" aria-hidden>
+              <span className="block h-full bg-volt" style={{ width: `${(into / needed) * 100}%` }} />
+            </span>
+            <span className="tabular text-zinc-700">
+              {into}/{needed}
+            </span>
+          </div>
         </div>
       </div>
 

@@ -91,6 +91,7 @@ export default function DisappearMode({ difficulty, onFinish, onQuit }: ModeProp
         statLabel: 'Memory chars',
         statValue: `${invisibleChars}`,
         score: Math.round(wpm * multiplier) + bonusRef.current,
+        timeline: engineRef.current.getTimeline(),
       });
     }, 450);
   }

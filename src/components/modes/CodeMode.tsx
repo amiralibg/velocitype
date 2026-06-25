@@ -33,6 +33,7 @@ export default function CodeMode({ difficulty, onFinish, onQuit }: ModeProps) {
           statLabel: 'Language',
           statValue: langName,
           score: Math.round(wpm * (accuracy / 100)),
+          timeline: engineRef.current.getTimeline(),
         });
       }, 450);
     },

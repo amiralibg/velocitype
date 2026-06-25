@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { CSSProperties } from 'react';
 import type { Difficulty, GameResult, Mode, Screen } from '../lib/types';
-import { saveBest } from '../lib/storage';
+import { addXp, saveBest } from '../lib/storage';
+import type { XpAward } from '../lib/storage';
+import { canonicalScore, consistencyFactor } from '../lib/scoring';
 import MainMenu from './MainMenu';
 import ResultsScreen from './ResultsScreen';
 import ClassicMode from './modes/ClassicMode';
@@ -38,6 +40,7 @@ export default function Game() {
   const [difficulty, setDifficulty] = useState<Difficulty>('medium');
   const [result, setResult] = useState<GameResult | null>(null);
   const [isNewBest, setIsNewBest] = useState(false);
+  const [xpAward, setXpAward] = useState<XpAward | null>(null);
   const [session, setSession] = useState(0); // bumped to remount a mode for "play again"
 
   const startGame = useCallback((m: Mode) => {
@@ -49,6 +52,12 @@ export default function Game() {
   const finishGame = useCallback(
     (r: GameResult) => {
       setIsNewBest(saveBest(r.mode, difficulty, r.score, r.wpm));
+      // XP is earned on the cross-mode canonical score (quality, not just the
+      // mode's own meters/damage number), so a careful hard run out-earns a
+      // sloppy fast one. Only a cleared run earns XP.
+      const cf = consistencyFactor(r.timeline);
+      const xp = r.won ? canonicalScore(r.mode, difficulty, r.wpm, r.accuracy, cf) : 0;
+      setXpAward(addXp(xp));
       setResult(r);
       setScreen('results');
     },
@@ -90,7 +99,13 @@ export default function Game() {
       )}
       {screen === 'results' && result && (
         <div key={`results-${session}`} className="h-full animate-fade-in overflow-y-auto">
-          <ResultsScreen result={result} isNewBest={isNewBest} onPlayAgain={playAgain} onChangeMode={backToMenu} />
+          <ResultsScreen
+            result={result}
+            isNewBest={isNewBest}
+            xpAward={xpAward}
+            onPlayAgain={playAgain}
+            onChangeMode={backToMenu}
+          />
         </div>
       )}
     </div>
