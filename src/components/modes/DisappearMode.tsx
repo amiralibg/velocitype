@@ -5,6 +5,7 @@ import { randomSentence } from '../../lib/words';
 import { sfx } from '../../lib/sfx';
 import { HiddenTypingInput, useTypingEngine } from '../typing/TypingEngine';
 import TextDisplay from '../typing/TextDisplay';
+import BackButton from '../BackButton';
 
 const TIME_LIMIT = 60; // seconds
 const FADE_BEGIN = 2; // seconds after first keystroke: first char starts crumbling
@@ -219,9 +220,7 @@ export default function DisappearMode({ difficulty, onFinish, onQuit }: ModeProp
 
       {/* ── Header strip ────────────────────────────────────── */}
       <div className="flex items-center justify-between border-b hairline pb-4 font-mono text-[11px] uppercase tracking-[0.25em] text-mute">
-        <button onClick={onQuit} className="transition-colors hover:text-ink">
-          ← menu
-        </button>
+        <BackButton onClick={onQuit} />
         <span>04 — ghost text · {difficulty}</span>
       </div>
 

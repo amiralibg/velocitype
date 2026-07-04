@@ -7,6 +7,7 @@ import { HiddenTypingInput, useTypingEngine } from '../typing/TypingEngine';
 import TextDisplay from '../typing/TextDisplay';
 import RaceTrack from '../three/RaceTrack';
 import type { DriveControl } from '../three/RaceTrack';
+import BackButton from '../BackButton';
 
 /**
  * Endless highway: your recent typing speed is the throttle.
@@ -153,12 +154,7 @@ export default function RaceMode({ difficulty, onFinish, onQuit }: ModeProps) {
         {/* top strip */}
         <div className="absolute inset-x-0 top-0 flex items-start justify-between p-4 md:p-6">
           <div className="flex flex-col gap-4">
-            <button
-              onClick={onQuit}
-              className="w-fit font-mono text-[11px] uppercase tracking-[0.25em] text-zinc-400 transition-colors hover:text-white"
-            >
-              ← menu
-            </button>
+            <BackButton onClick={onQuit} />
             <div className="font-mono">
               <p className="text-[10px] uppercase tracking-[0.3em] text-zinc-500">
                 goal · {tuning.goalKm.toFixed(1)} km

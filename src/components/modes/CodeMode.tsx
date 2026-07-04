@@ -7,6 +7,7 @@ import { formatTime } from '../../lib/scoring';
 import { sfx } from '../../lib/sfx';
 import { HiddenTypingInput, useTypingEngine } from '../typing/TypingEngine';
 import TextDisplay from '../typing/TextDisplay';
+import BackButton from '../BackButton';
 
 export default function CodeMode({ difficulty, onFinish, onQuit }: ModeProps) {
   const [lang, setLang] = useState<Language | null>(null);
@@ -60,9 +61,7 @@ export default function CodeMode({ difficulty, onFinish, onQuit }: ModeProps) {
     return (
       <div className="mx-auto flex h-full max-w-4xl flex-col justify-center px-5 md:px-10">
         <div className="flex items-center justify-between border-b hairline pb-4 font-mono text-[11px] uppercase tracking-[0.25em] text-mute">
-          <button onClick={onQuit} className="transition-colors hover:text-ink">
-            ← menu
-          </button>
+          <BackButton onClick={onQuit} />
           <span>05 — code · {difficulty}</span>
         </div>
 
@@ -103,9 +102,7 @@ export default function CodeMode({ difficulty, onFinish, onQuit }: ModeProps) {
       <HiddenTypingInput engine={engine} multiline />
 
       <div className="flex items-center justify-between gap-3 border-b hairline pb-4 font-mono text-[11px] uppercase tracking-[0.25em] text-mute">
-        <button onClick={onQuit} className="shrink-0 whitespace-nowrap transition-colors hover:text-ink">
-          ← menu
-        </button>
+        <BackButton onClick={onQuit} />
         <span className="text-right">
           05 — code · {difficulty} ·{' '}
           <button

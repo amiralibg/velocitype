@@ -5,6 +5,7 @@ import { formatTime } from '../../lib/scoring';
 import { sfx } from '../../lib/sfx';
 import { HiddenTypingInput, useTypingEngine } from '../typing/TypingEngine';
 import TextDisplay from '../typing/TextDisplay';
+import BackButton from '../BackButton';
 
 export default function ClassicMode({ difficulty, onFinish, onQuit }: ModeProps) {
   const [paragraph] = useState(() => classicParagraph(difficulty));
@@ -51,9 +52,7 @@ export default function ClassicMode({ difficulty, onFinish, onQuit }: ModeProps)
 
       {/* ── Header strip ────────────────────────────────────── */}
       <div className="flex items-center justify-between border-b hairline pb-4 font-mono text-[11px] uppercase tracking-[0.25em] text-mute">
-        <button onClick={onQuit} className="transition-colors hover:text-ink">
-          ← menu
-        </button>
+        <BackButton onClick={onQuit} />
         <span>01 — classic · {difficulty}</span>
       </div>
 
