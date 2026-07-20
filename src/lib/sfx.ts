@@ -133,4 +133,15 @@ export const sfx = {
       tone({ freq: f, duration: 0.3, type: 'triangle', volume: 0.05, delay: i * 0.14 }),
     );
   },
+  /** New personal-best fanfare — brighter than a normal win. */
+  pb() {
+    [523, 659, 784, 1047, 1319].forEach((f, i) =>
+      tone({ freq: f, duration: 0.2, type: 'triangle', volume: 0.05, delay: i * 0.07 }),
+    );
+  },
+  /** Soft ping when an achievement unlocks. */
+  achieve() {
+    tone({ freq: 880, endFreq: 1320, duration: 0.18, type: 'sine', volume: 0.045 });
+    tone({ freq: 1320, duration: 0.22, type: 'triangle', volume: 0.035, delay: 0.12 });
+  },
 };

@@ -1,7 +1,7 @@
 import type { Keystroke } from '../components/typing/TypingEngine';
 
 export type Mode = 'classic' | 'race' | 'boss' | 'disappear' | 'code';
-export type Screen = 'menu' | 'playing' | 'results';
+export type Screen = 'menu' | 'playing' | 'results' | 'board';
 export type Difficulty = 'easy' | 'medium' | 'hard';
 
 export interface GameResult {
@@ -16,12 +16,18 @@ export interface GameResult {
   statValue: string;
   /** Single number used for the per-mode high score */
   score: number;
-  /** Raw keystroke timeline — captured for a future server-side recompute. */
+  /** Raw keystroke timeline — captured for server-side recompute / anti-cheat. */
   timeline?: Keystroke[];
+  /** True when this run was the dated daily challenge (Classic, fixed seed). */
+  daily?: boolean;
+  /** Seed used to generate the text (daily date key, or omitted for random). */
+  seed?: string;
 }
 
 export interface ModeProps {
   difficulty: Difficulty;
   onFinish: (result: GameResult) => void;
   onQuit: () => void;
+  /** When set, Classic (and other seeded modes) reproduce this text. */
+  seed?: string;
 }

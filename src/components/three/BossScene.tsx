@@ -1,9 +1,9 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { Suspense, useEffect, useMemo, useRef } from 'react';
 import type { RefObject } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { Clone, useAnimations, useGLTF } from '@react-three/drei';
 import * as THREE from 'three';
-import { GLGuard, GL_PROPS } from '../../lib/webgl';
+import { canRender3D, GLGuard, GL_PROPS, LOD } from '../../lib/webgl';
 
 /**
  * Night forest clearing. The boss is a towering yeti (rigged CC0 model by
@@ -30,8 +30,10 @@ interface BossSceneProps {
 const YETI_URL = '/models/yeti.glb';
 const PINE_URLS = ['/models/pine1.glb', '/models/pine2.glb'];
 
-useGLTF.preload(YETI_URL);
-PINE_URLS.forEach((u) => useGLTF.preload(u));
+if (canRender3D()) {
+  useGLTF.preload(YETI_URL);
+  PINE_URLS.forEach((u) => useGLTF.preload(u));
+}
 
 const ANIM = {
   idle: 'CharacterArmature|Idle',
@@ -227,7 +229,8 @@ function Forest() {
   const trees = useMemo(() => {
     const list: { x: number; z: number; s: number; rot: number; variant: number }[] = [];
     let guard = 0;
-    while (list.length < 26 && guard++ < 400) {
+    const target = LOD.trees;
+    while (list.length < target && guard++ < 400) {
       const a = Math.random() * Math.PI * 2;
       const r = 8 + Math.random() * 22;
       const x = Math.cos(a) * r;
@@ -268,15 +271,16 @@ function Forest() {
 
 function Fireflies() {
   const points = useRef<THREE.Points>(null);
+  const count = LOD.fireflies;
   const positions = useMemo(() => {
-    const pos = new Float32Array(70 * 3);
-    for (let i = 0; i < 70; i++) {
+    const pos = new Float32Array(count * 3);
+    for (let i = 0; i < count; i++) {
       pos[i * 3] = (Math.random() - 0.5) * 24;
       pos[i * 3 + 1] = 0.4 + Math.random() * 4.5;
       pos[i * 3 + 2] = -14 + Math.random() * 18;
     }
     return pos;
-  }, []);
+  }, [count]);
 
   useFrame(({ clock }) => {
     const p = points.current;
@@ -378,19 +382,27 @@ export default function BossScene({ fx, hpFraction, danger }: BossSceneProps) {
   return (
     <GLGuard fallback={<BossLite danger={danger} />}>
       <Canvas camera={{ position: [0, 3, 9.6], fov: 52 }} {...GL_PROPS}>
-        <fog attach="fog" args={['#050a06', 12, 42]} />
-        <color attach="background" args={['#050a06']} />
-        <CameraRig />
-        <ambientLight intensity={0.5} color="#b5c8b8" />
-        <directionalLight position={[-8, 14, 8]} intensity={1.6} color="#c3d8e8" />
-        <directionalLight position={[6, 4, 9]} intensity={0.4} color="#d8ff66" />
-        <DangerLight danger={danger} />
-        <Moon />
-        <Forest />
-        <Fireflies />
-        <Yeti fx={fx} hpFraction={hpFraction} />
-        <DustBurst getTriggerTime={() => fx.current.attackAt} origin={[0.8, 0.05, 0.8]} delayMs={350} />
-        <DustBurst getTriggerTime={() => fx.current.deadAt} origin={[0, 0.05, -1]} delayMs={700} />
+        <Suspense fallback={null}>
+          <fog attach="fog" args={['#050a06', 12, 42]} />
+          <color attach="background" args={['#050a06']} />
+          <CameraRig />
+          <ambientLight intensity={0.5} color="#b5c8b8" />
+          <directionalLight position={[-8, 14, 8]} intensity={1.6} color="#c3d8e8" />
+          {!LOD.skipFillLight && (
+            <directionalLight position={[6, 4, 9]} intensity={0.4} color="#d8ff66" />
+          )}
+          <DangerLight danger={danger} />
+          <Moon />
+          <Forest />
+          <Fireflies />
+          <Yeti fx={fx} hpFraction={hpFraction} />
+          {!LOD.skipDust && (
+            <>
+              <DustBurst getTriggerTime={() => fx.current.attackAt} origin={[0.8, 0.05, 0.8]} delayMs={350} />
+              <DustBurst getTriggerTime={() => fx.current.deadAt} origin={[0, 0.05, -1]} delayMs={700} />
+            </>
+          )}
+        </Suspense>
       </Canvas>
     </GLGuard>
   );

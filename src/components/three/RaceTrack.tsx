@@ -1,9 +1,9 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { Suspense, useEffect, useMemo, useRef } from 'react';
 import type { RefObject } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { useGLTF } from '@react-three/drei';
 import * as THREE from 'three';
-import { GLGuard, GL_PROPS } from '../../lib/webgl';
+import { canRender3D, GLGuard, GL_PROPS, LOD } from '../../lib/webgl';
 
 /**
  * Night drive on a Tokyo Shuto-style expressway — concrete barriers, sign
@@ -35,7 +35,7 @@ const MIN_RUN_TIME = 4; // seconds after GO before a stall can end the run
 const PLAYER_LANE = 3.1; // right lane
 
 const CAR_URL = '/models/car.glb';
-useGLTF.preload(CAR_URL);
+if (canRender3D()) useGLTF.preload(CAR_URL);
 
 /**
  * One physics tick: throttle → speed → distance, plus stall detection.
@@ -270,7 +270,7 @@ function DriveRunner({ ctrl, onStop }: RoadSceneProps) {
   );
   const streaks = useMemo(
     () =>
-      Array.from({ length: 14 }, () => ({
+      Array.from({ length: LOD.streaks }, () => ({
         x: PLAYER_LANE + (Math.random() < 0.5 ? -1 : 1) * (2.5 + Math.random() * 4),
         y: 0.4 + Math.random() * 2.6,
         z: -460 + Math.random() * CYCLE,
@@ -280,11 +280,12 @@ function DriveRunner({ ctrl, onStop }: RoadSceneProps) {
   // the whole skyline lives in the scroll band now, so it glides past
   const buildings = useMemo(
     () =>
-      Array.from({ length: 52 }, (_, i) => {
+      Array.from({ length: LOD.buildings }, (_, i) => {
         const side = i % 2 === 0 ? -1 : 1;
+        const n = LOD.buildings;
         return {
           x: side * (22 + Math.random() * 105),
-          z: -460 + (i / 52) * CYCLE + Math.random() * 8,
+          z: -460 + (i / n) * CYCLE + Math.random() * 8,
           w: 7 + Math.random() * 15,
           h: 12 + Math.random() * 44,
           d: 7 + Math.random() * 12,
@@ -557,14 +558,17 @@ export default function RaceTrack({ ctrl, onStop }: RoadSceneProps) {
           gl.toneMappingExposure = 1.4;
         }}
       >
-        <fog attach="fog" args={['#141a2c', 55, 280]} />
-        <CameraRig />
-        <ambientLight intensity={0.55} color="#b8c4e0" />
-        <directionalLight position={[-30, 40, -20]} intensity={1.1} color="#bcc8e8" />
-        {/* cool fill from the camera side so the cars read */}
-        <directionalLight position={[12, 18, 35]} intensity={0.7} color="#9db2d8" />
-        <Backdrop />
-        <DriveRunner ctrl={ctrl} onStop={onStop} />
+        <Suspense fallback={null}>
+          <fog attach="fog" args={['#141a2c', 55, 280]} />
+          <CameraRig />
+          <ambientLight intensity={0.55} color="#b8c4e0" />
+          <directionalLight position={[-30, 40, -20]} intensity={1.1} color="#bcc8e8" />
+          {!LOD.skipFillLight && (
+            <directionalLight position={[12, 18, 35]} intensity={0.7} color="#9db2d8" />
+          )}
+          <Backdrop />
+          <DriveRunner ctrl={ctrl} onStop={onStop} />
+        </Suspense>
       </Canvas>
     </GLGuard>
   );

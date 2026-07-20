@@ -20,10 +20,9 @@ export interface TypingStats {
 }
 
 /**
- * One recorded keystroke. Captured from the very first run (even with no server
- * to receive it) — you can't backfill a timeline you didn't collect. A future
- * backend recomputes WPM/accuracy/consistency from this and ignores any
- * client-claimed score (anti-cheat). `t` is ms since the run's first keystroke;
+ * One recorded keystroke. Captured from the very first run — the server
+ * recomputes WPM/accuracy/consistency from this and ignores mismatched
+ * client-claimed stats (anti-cheat). `t` is ms since the run's first keystroke;
  * `ch` is the character ('\n' for Enter, '\b' for a delete); `ok` is whether it
  * matched the expected character (always true for deletes).
  */

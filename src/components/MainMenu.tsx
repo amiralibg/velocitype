@@ -1,13 +1,17 @@
 import { useState } from 'react';
 import type { CSSProperties } from 'react';
 import type { Difficulty, Mode } from '../lib/types';
-import { getBest, getProfile, levelProgress } from '../lib/storage';
+import { getAchievements, getBest, getProfile, getStreak, levelProgress } from '../lib/storage';
+import { ACHIEVEMENTS } from '../lib/achievements';
+import { todayKey } from '../lib/daily';
 import { sfx } from '../lib/sfx';
 
 interface MainMenuProps {
   difficulty: Difficulty;
   onDifficultyChange: (d: Difficulty) => void;
   onSelectMode: (m: Mode) => void;
+  onStartDaily: () => void;
+  onShowBoard: (tab?: 'global' | 'daily') => void;
 }
 
 const MODES: { id: Mode; index: string; name: string; description: string }[] = [
@@ -46,9 +50,19 @@ const MODES: { id: Mode; index: string; name: string; description: string }[] = 
 const DIFFICULTIES: Difficulty[] = ['easy', 'medium', 'hard'];
 const TITLE = 'VELOCITYPE';
 
-export default function MainMenu({ difficulty, onDifficultyChange, onSelectMode }: MainMenuProps) {
+export default function MainMenu({
+  difficulty,
+  onDifficultyChange,
+  onSelectMode,
+  onStartDaily,
+  onShowBoard,
+}: MainMenuProps) {
   const [muted, setMuted] = useState(sfx.muted);
   const { level, into, needed } = levelProgress(getProfile().totalXp);
+  const streak = getStreak();
+  const today = todayKey();
+  const playedToday = streak.lastDay === today;
+  const earned = new Set(getAchievements());
 
   return (
     <div className="mx-auto flex min-h-full max-w-6xl flex-col px-5 py-6 md:px-10 md:py-7">
@@ -58,7 +72,7 @@ export default function MainMenu({ difficulty, onDifficultyChange, onSelectMode 
         style={{ '--d': '0.05s' } as CSSProperties}
       >
         <span>Velocitype&reg; — a typing arcade</span>
-        <div className="flex items-center justify-between gap-5 md:justify-end md:gap-7">
+        <div className="flex flex-wrap items-center justify-between gap-x-5 gap-y-2 md:justify-end md:gap-7">
           <div className="flex items-center gap-4 md:gap-5">
             {DIFFICULTIES.map((d) => (
               <button
@@ -77,18 +91,29 @@ export default function MainMenu({ difficulty, onDifficultyChange, onSelectMode 
               </button>
             ))}
           </div>
-          <button
-            onClick={() => {
-              const next = !muted;
-              sfx.setMuted(next);
-              setMuted(next);
-              if (!next) sfx.select();
-            }}
-            className="border hairline px-3 py-1 transition-colors hover:border-ink hover:text-ink"
-            aria-label="Toggle sound"
-          >
-            {muted ? 'sound: off' : 'sound: on'}
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              onClick={() => {
+                sfx.select();
+                onShowBoard('global');
+              }}
+              className="border hairline px-3 py-1 transition-colors hover:border-volt hover:text-volt"
+            >
+              leaderboard
+            </button>
+            <button
+              onClick={() => {
+                const next = !muted;
+                sfx.setMuted(next);
+                setMuted(next);
+                if (!next) sfx.select();
+              }}
+              className="border hairline px-3 py-1 transition-colors hover:border-ink hover:text-ink"
+              aria-label="Toggle sound"
+            >
+              {muted ? 'sound: off' : 'sound: on'}
+            </button>
+          </div>
         </div>
       </header>
 
@@ -108,7 +133,7 @@ export default function MainMenu({ difficulty, onDifficultyChange, onSelectMode 
           <p className="text-base text-mute md:text-lg">
             Five games. One keyboard. <span className="text-ink">How fast are you really?</span>
           </p>
-          <div className="flex items-center gap-3 font-mono text-[11px] uppercase tracking-[0.25em] text-mute">
+          <div className="flex flex-wrap items-center gap-3 font-mono text-[11px] uppercase tracking-[0.25em] text-mute">
             <span>
               level&nbsp;·&nbsp;<span className="text-volt">{level}</span>
             </span>
@@ -118,9 +143,66 @@ export default function MainMenu({ difficulty, onDifficultyChange, onSelectMode 
             <span className="tabular text-zinc-700">
               {into}/{needed}
             </span>
+            <span>
+              streak&nbsp;·&nbsp;<span className="text-volt">{streak.count}</span>
+            </span>
+          </div>
+        </div>
+
+        {/* ── Daily challenge CTA ───────────────────────────── */}
+        <div
+          className="animate-rise-in mt-6 flex flex-col gap-3 border-y hairline py-3 md:mt-8 md:flex-row md:items-center md:justify-between md:py-5"
+          style={{ '--d': '0.65s' } as CSSProperties}
+        >
+          <div>
+            <p className="font-mono text-[10px] uppercase tracking-[0.3em] text-mute">daily</p>
+            <p className="mt-1 text-sm text-ink md:text-base">
+              Same Classic text for everyone today — climb the daily board.
+            </p>
+          </div>
+          <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
+            <button
+              onClick={() => {
+                sfx.select();
+                onStartDaily();
+              }}
+              className="w-full bg-volt px-5 py-2.5 font-mono text-xs font-bold uppercase tracking-[0.2em] text-coal transition-transform duration-150 hover:-translate-y-0.5 sm:w-auto"
+            >
+              {playedToday ? 'Play again' : 'Play daily'}
+            </button>
+            <button
+              onClick={() => {
+                sfx.select();
+                onShowBoard('daily');
+              }}
+              className="w-full border hairline px-4 py-2.5 font-mono text-xs font-bold uppercase tracking-[0.2em] text-ink transition-colors hover:border-volt hover:text-volt sm:w-auto"
+            >
+              Daily board
+            </button>
           </div>
         </div>
       </div>
+
+      {/* ── Achievements (above modes) ──────────────────────── */}
+      {earned.size > 0 && (
+        <div
+          className="animate-rise-in border-t hairline py-4"
+          style={{ '--d': '0.68s' } as CSSProperties}
+        >
+          <p className="mb-2 font-mono text-[10px] uppercase tracking-[0.3em] text-mute">achievements</p>
+          <div className="flex flex-wrap gap-2">
+            {ACHIEVEMENTS.filter((a) => earned.has(a.id)).map((a) => (
+              <span
+                key={a.id}
+                title={a.description}
+                className="border hairline px-2.5 py-1 font-mono text-[10px] uppercase tracking-[0.2em] text-volt"
+              >
+                {a.name}
+              </span>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* ── Mode index ──────────────────────────────────────── */}
       <nav className="border-t hairline">
@@ -159,7 +241,7 @@ export default function MainMenu({ difficulty, onDifficultyChange, onSelectMode 
         className="animate-rise-in flex items-center justify-between gap-4 pt-5 font-mono text-[10px] uppercase tracking-[0.25em] text-zinc-700"
         style={{ '--d': '1.1s' } as CSSProperties}
       >
-        <span>Records are stored in your browser</span>
+        <span>Local bests · global + daily board</span>
         <span className="hidden text-right sm:block">Keyboard or touch — your call</span>
       </footer>
     </div>

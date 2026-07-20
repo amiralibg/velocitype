@@ -102,3 +102,83 @@ export function addXp(amount: number): XpAward {
   const level = levelFromXp(p.totalXp);
   return { totalXp: p.totalXp, level, leveledUp: level > before, gained: amount };
 }
+
+/* ------------------------------------------------------------------ */
+/* Daily streak                                                        */
+/* ------------------------------------------------------------------ */
+
+const STREAK_KEY = 'velocitype-streak-v1';
+
+export interface StreakState {
+  /** Consecutive days the daily challenge was cleared. */
+  count: number;
+  /** Last day (YYYY-MM-DD UTC) a daily was cleared. */
+  lastDay: string | null;
+}
+
+function loadStreak(): StreakState {
+  try {
+    const raw = localStorage.getItem(STREAK_KEY);
+    if (raw) return JSON.parse(raw) as StreakState;
+  } catch {
+    /* ignore */
+  }
+  return { count: 0, lastDay: null };
+}
+
+export function getStreak(): StreakState {
+  return loadStreak();
+}
+
+/**
+ * Record a cleared daily for `day`. Continues the streak if `day` is today and
+ * the previous clear was yesterday (or today already). Returns the new count.
+ */
+export function recordDailyClear(day: string, yesterday: string): number {
+  const s = loadStreak();
+  if (s.lastDay === day) return s.count; // already counted today
+  if (s.lastDay === yesterday) s.count += 1;
+  else s.count = 1;
+  s.lastDay = day;
+  try {
+    localStorage.setItem(STREAK_KEY, JSON.stringify(s));
+  } catch {
+    /* ignore */
+  }
+  return s.count;
+}
+
+/* ------------------------------------------------------------------ */
+/* Achievements                                                        */
+/* ------------------------------------------------------------------ */
+
+const ACHIEVE_KEY = 'velocitype-achievements-v1';
+
+export type AchievementId =
+  | 'classic_100'
+  | 'boss_hard'
+  | 'code_99'
+  | 'streak_7'
+  | 'daily_clear';
+
+export function getAchievements(): AchievementId[] {
+  try {
+    const raw = localStorage.getItem(ACHIEVE_KEY);
+    if (raw) return JSON.parse(raw) as AchievementId[];
+  } catch {
+    /* ignore */
+  }
+  return [];
+}
+
+export function unlockAchievement(id: AchievementId): boolean {
+  const list = getAchievements();
+  if (list.includes(id)) return false;
+  list.push(id);
+  try {
+    localStorage.setItem(ACHIEVE_KEY, JSON.stringify(list));
+  } catch {
+    /* ignore */
+  }
+  return true;
+}

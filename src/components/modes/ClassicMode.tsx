@@ -7,9 +7,10 @@ import { HiddenTypingInput, useTypingEngine } from '../typing/TypingEngine';
 import TextDisplay from '../typing/TextDisplay';
 import BackButton from '../BackButton';
 
-export default function ClassicMode({ difficulty, onFinish, onQuit }: ModeProps) {
-  const [paragraph] = useState(() => classicParagraph(difficulty));
+export default function ClassicMode({ difficulty, onFinish, onQuit, seed }: ModeProps) {
+  const [paragraph] = useState(() => classicParagraph(difficulty, seed));
   const finishedRef = useRef(false);
+  const isDaily = !!seed;
 
   const engine = useTypingEngine({
     onError: () => sfx.error(),
@@ -27,10 +28,12 @@ export default function ClassicMode({ difficulty, onFinish, onQuit }: ModeProps)
           accuracy,
           errors,
           timeSeconds: elapsedMs / 1000,
-          statLabel: 'Characters',
-          statValue: `${paragraph.length}`,
+          statLabel: isDaily ? 'Challenge' : 'Characters',
+          statValue: isDaily ? 'Today' : `${paragraph.length}`,
           score: Math.round(wpm * (accuracy / 100)),
           timeline: engineRef.current.getTimeline(),
+          daily: isDaily,
+          seed,
         });
       }, 450);
     },
@@ -53,7 +56,7 @@ export default function ClassicMode({ difficulty, onFinish, onQuit }: ModeProps)
       {/* ── Header strip ────────────────────────────────────── */}
       <div className="flex items-center justify-between border-b hairline pb-4 font-mono text-[11px] uppercase tracking-[0.25em] text-mute">
         <BackButton onClick={onQuit} />
-        <span>01 — classic · {difficulty}</span>
+        <span>{isDaily ? `Daily · ${difficulty}` : `01 — classic · ${difficulty}`}</span>
       </div>
 
       <div className="flex flex-wrap items-baseline gap-x-6 gap-y-3 py-6 font-mono md:gap-12 md:py-8">
