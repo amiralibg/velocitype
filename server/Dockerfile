@@ -3,7 +3,7 @@ RUN apk add --no-cache dumb-init
 WORKDIR /app
 COPY package*.json ./
 RUN npm ci --omit=dev
-COPY index.js db.js middleware.js scoring.js admin.html ./
+COPY index.js db.js middleware.js scoring.js badwords.js admin.html ./
 COPY routes ./routes
 EXPOSE 3000
 USER node
