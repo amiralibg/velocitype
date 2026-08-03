@@ -6,6 +6,7 @@ import { HiddenTypingInput, useTypingEngine } from "../typing/TypingEngine";
 import TextDisplay from "../typing/TextDisplay";
 import BossScene from "../three/BossScene";
 import type { BossFx } from "../three/BossScene";
+import BackButton from '../BackButton';
 
 /**
  * The yeti's rage builds on a timer. Each completed word wounds him AND
@@ -96,6 +97,7 @@ export default function BossMode({ difficulty, onFinish, onQuit }: ModeProps) {
         statLabel: "Damage dealt",
         statValue: `${damage} HP`,
         score: damage + wpm,
+        timeline: engineRef.current.getTimeline(),
       });
     }, 2300);
   }
@@ -179,12 +181,7 @@ export default function BossMode({ difficulty, onFinish, onQuit }: ModeProps) {
         {/* top strip */}
         <div className="absolute inset-x-0 top-0 flex items-start justify-between gap-4 p-4 md:p-6">
           <div className="flex flex-col gap-3 md:gap-4">
-            <button
-              onClick={onQuit}
-              className="w-fit font-mono text-[11px] uppercase tracking-[0.25em] text-zinc-400 transition-colors hover:text-white"
-            >
-              ← menu
-            </button>
+            <BackButton onClick={onQuit} />
             <div className="flex gap-2 text-2xl leading-none md:text-3xl">
               {Array.from({ length: MAX_LIVES }, (_, i) => {
                 const alive = i < lives;

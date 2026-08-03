@@ -41,3 +41,144 @@ export function saveBest(mode: Mode, difficulty: Difficulty, score: number, wpm:
   }
   return true;
 }
+
+/* ------------------------------------------------------------------ */
+/* Progression — lifetime XP and level                                 */
+/* ------------------------------------------------------------------ */
+
+const PROFILE_KEY = 'velocitype-profile-v1';
+
+export interface Profile {
+  totalXp: number;
+  runs: number;
+}
+
+function loadProfile(): Profile {
+  try {
+    const raw = localStorage.getItem(PROFILE_KEY);
+    if (raw) return JSON.parse(raw) as Profile;
+  } catch {
+    /* ignore */
+  }
+  return { totalXp: 0, runs: 0 };
+}
+
+export function getProfile(): Profile {
+  return loadProfile();
+}
+
+// Level curve: cumulative XP to *reach* level L is 50·(L−1)². Level 1 at 0 XP.
+// ponytail: a plain quadratic — easy to reason about, retune the 50 freely.
+export function levelFromXp(xp: number): number {
+  return Math.floor(Math.sqrt(Math.max(0, xp) / 50)) + 1;
+}
+
+/** XP into the current level and how much that level spans — for a progress bar. */
+export function levelProgress(xp: number): { level: number; into: number; needed: number } {
+  const level = levelFromXp(xp);
+  const base = 50 * (level - 1) ** 2;
+  const next = 50 * level ** 2;
+  return { level, into: xp - base, needed: next - base };
+}
+
+export interface XpAward {
+  totalXp: number;
+  level: number;
+  leveledUp: boolean;
+  gained: number;
+}
+
+/** Add XP from a completed run; returns the new total/level and whether it leveled up. */
+export function addXp(amount: number): XpAward {
+  const p = loadProfile();
+  const before = levelFromXp(p.totalXp);
+  p.totalXp += amount;
+  p.runs += 1;
+  try {
+    localStorage.setItem(PROFILE_KEY, JSON.stringify(p));
+  } catch {
+    /* ignore */
+  }
+  const level = levelFromXp(p.totalXp);
+  return { totalXp: p.totalXp, level, leveledUp: level > before, gained: amount };
+}
+
+/* ------------------------------------------------------------------ */
+/* Daily streak                                                        */
+/* ------------------------------------------------------------------ */
+
+const STREAK_KEY = 'velocitype-streak-v1';
+
+export interface StreakState {
+  /** Consecutive days the daily challenge was cleared. */
+  count: number;
+  /** Last day (YYYY-MM-DD UTC) a daily was cleared. */
+  lastDay: string | null;
+}
+
+function loadStreak(): StreakState {
+  try {
+    const raw = localStorage.getItem(STREAK_KEY);
+    if (raw) return JSON.parse(raw) as StreakState;
+  } catch {
+    /* ignore */
+  }
+  return { count: 0, lastDay: null };
+}
+
+export function getStreak(): StreakState {
+  return loadStreak();
+}
+
+/**
+ * Record a cleared daily for `day`. Continues the streak if `day` is today and
+ * the previous clear was yesterday (or today already). Returns the new count.
+ */
+export function recordDailyClear(day: string, yesterday: string): number {
+  const s = loadStreak();
+  if (s.lastDay === day) return s.count; // already counted today
+  if (s.lastDay === yesterday) s.count += 1;
+  else s.count = 1;
+  s.lastDay = day;
+  try {
+    localStorage.setItem(STREAK_KEY, JSON.stringify(s));
+  } catch {
+    /* ignore */
+  }
+  return s.count;
+}
+
+/* ------------------------------------------------------------------ */
+/* Achievements                                                        */
+/* ------------------------------------------------------------------ */
+
+const ACHIEVE_KEY = 'velocitype-achievements-v1';
+
+export type AchievementId =
+  | 'classic_100'
+  | 'boss_hard'
+  | 'code_99'
+  | 'streak_7'
+  | 'daily_clear';
+
+export function getAchievements(): AchievementId[] {
+  try {
+    const raw = localStorage.getItem(ACHIEVE_KEY);
+    if (raw) return JSON.parse(raw) as AchievementId[];
+  } catch {
+    /* ignore */
+  }
+  return [];
+}
+
+export function unlockAchievement(id: AchievementId): boolean {
+  const list = getAchievements();
+  if (list.includes(id)) return false;
+  list.push(id);
+  try {
+    localStorage.setItem(ACHIEVE_KEY, JSON.stringify(list));
+  } catch {
+    /* ignore */
+  }
+  return true;
+}

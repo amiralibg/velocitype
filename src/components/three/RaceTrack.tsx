@@ -1,8 +1,9 @@
-import { useMemo, useRef } from 'react';
+import { Suspense, useEffect, useMemo, useRef } from 'react';
 import type { RefObject } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { useGLTF } from '@react-three/drei';
 import * as THREE from 'three';
+import { canRender3D, GLGuard, GL_PROPS, LOD } from '../../lib/webgl';
 
 /**
  * Night drive on a Tokyo Shuto-style expressway — concrete barriers, sign
@@ -34,7 +35,42 @@ const MIN_RUN_TIME = 4; // seconds after GO before a stall can end the run
 const PLAYER_LANE = 3.1; // right lane
 
 const CAR_URL = '/models/car.glb';
-useGLTF.preload(CAR_URL);
+if (canRender3D()) useGLTF.preload(CAR_URL);
+
+/**
+ * One physics tick: throttle → speed → distance, plus stall detection.
+ * Shared by the 3D frame loop and the 2D fallback so the game plays
+ * identically when WebGL is unavailable (iOS Safari, lost contexts).
+ */
+interface StallState {
+  runTime: number;
+  stall: number;
+  ended: boolean;
+}
+
+function stepDrive(c: DriveControl, dt: number, s: StallState, onStop: () => void) {
+  let target = 0;
+  if (c.started && !c.finished) target = Math.max(0, c.getTargetSpeed());
+  c.braking = c.started && target < c.speed - 3;
+  const rate = target > c.speed ? 1.5 : 0.5;
+  c.speed += (target - c.speed) * Math.min(1, dt * rate);
+  if (c.speed < 0.01) c.speed = 0;
+  c.distance += c.speed * dt;
+
+  if (c.started && !c.finished) {
+    s.runTime += dt;
+    if (c.speed < STOP_SPEED && s.runTime > MIN_RUN_TIME) {
+      s.stall += dt;
+      if (s.stall > STOP_GRACE && !s.ended) {
+        s.ended = true;
+        c.finished = true;
+        onStop();
+      }
+    } else {
+      s.stall = 0;
+    }
+  }
+}
 
 const NEON = ['#ff4f9a', '#22d3ee', '#ffd24a', '#7cffb0', '#ff7a3b'];
 
@@ -207,9 +243,7 @@ function DriveRunner({ ctrl, onStop }: RoadSceneProps) {
   const windowsTex = useMemo(makeWindowsTexture, []);
   const glowTex = useMemo(makeGlowTexture, []);
   const signTextures = useMemo(() => SIGNS.map(([m, s]) => makeSignTexture(m, s)), []);
-  const runTimeRef = useRef(0);
-  const stallTimeRef = useRef(0);
-  const endedRef = useRef(false);
+  const stallRef = useRef<StallState>({ runTime: 0, stall: 0, ended: false });
 
   const addMover = (o: THREE.Object3D | null) => {
     if (o && !moversRef.current.includes(o)) moversRef.current.push(o);
@@ -236,7 +270,7 @@ function DriveRunner({ ctrl, onStop }: RoadSceneProps) {
   );
   const streaks = useMemo(
     () =>
-      Array.from({ length: 14 }, () => ({
+      Array.from({ length: LOD.streaks }, () => ({
         x: PLAYER_LANE + (Math.random() < 0.5 ? -1 : 1) * (2.5 + Math.random() * 4),
         y: 0.4 + Math.random() * 2.6,
         z: -460 + Math.random() * CYCLE,
@@ -246,11 +280,12 @@ function DriveRunner({ ctrl, onStop }: RoadSceneProps) {
   // the whole skyline lives in the scroll band now, so it glides past
   const buildings = useMemo(
     () =>
-      Array.from({ length: 52 }, (_, i) => {
+      Array.from({ length: LOD.buildings }, (_, i) => {
         const side = i % 2 === 0 ? -1 : 1;
+        const n = LOD.buildings;
         return {
           x: side * (22 + Math.random() * 105),
-          z: -460 + (i / 52) * CYCLE + Math.random() * 8,
+          z: -460 + (i / n) * CYCLE + Math.random() * 8,
           w: 7 + Math.random() * 15,
           h: 12 + Math.random() * 44,
           d: 7 + Math.random() * 12,
@@ -266,29 +301,8 @@ function DriveRunner({ ctrl, onStop }: RoadSceneProps) {
     const dt = Math.min(delta, 0.05);
     const t = clock.elapsedTime;
 
-    // ── throttle physics ──
-    let target = 0;
-    if (c.started && !c.finished) target = Math.max(0, c.getTargetSpeed());
-    c.braking = c.started && target < c.speed - 3;
-    const rate = target > c.speed ? 1.5 : 0.5;
-    c.speed += (target - c.speed) * Math.min(1, dt * rate);
-    if (c.speed < 0.01) c.speed = 0;
-    c.distance += c.speed * dt;
-
-    // ── stall detection ──
-    if (c.started && !c.finished) {
-      runTimeRef.current += dt;
-      if (c.speed < STOP_SPEED && runTimeRef.current > MIN_RUN_TIME) {
-        stallTimeRef.current += dt;
-        if (stallTimeRef.current > STOP_GRACE && !endedRef.current) {
-          endedRef.current = true;
-          c.finished = true;
-          onStop();
-        }
-      } else {
-        stallTimeRef.current = 0;
-      }
-    }
+    // ── throttle physics + stall detection ──
+    stepDrive(c, dt, stallRef.current, onStop);
 
     // ── scroll the world toward the camera ──
     const move = c.speed * dt;
@@ -475,23 +489,87 @@ function CameraRig() {
   return null;
 }
 
-export default function RaceTrack({ ctrl, onStop }: RoadSceneProps) {
+/**
+ * 2D fallback for devices where WebGL is unavailable or keeps dying (iOS
+ * Safari). Runs the exact same physics on requestAnimationFrame; the HUD,
+ * countdown, and overlays are HTML in RaceMode, so the game plays the same —
+ * only the scenery is reduced to a scrolling road strip.
+ */
+function RaceLite({ ctrl, onStop }: RoadSceneProps) {
+  const dashesRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const s: StallState = { runTime: 0, stall: 0, ended: false };
+    let raf = 0;
+    let last = performance.now();
+    const tick = (now: number) => {
+      const dt = Math.min((now - last) / 1000, 0.05);
+      last = now;
+      const c = ctrl.current;
+      if (c) {
+        stepDrive(c, dt, s, onStop);
+        // scroll the lane dashes with distance so speed is felt
+        if (dashesRef.current) dashesRef.current.style.transform = `translateY(${(c.distance * 14) % 64}px)`;
+      }
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [ctrl, onStop]);
+
   return (
-    <Canvas
-      camera={{ position: [PLAYER_LANE, 3.4, 10], fov: 55 }}
-      dpr={[1, 2]}
-      onCreated={({ gl }) => {
-        gl.toneMappingExposure = 1.4;
+    <div
+      className="relative h-full w-full overflow-hidden"
+      style={{
+        background:
+          'linear-gradient(#0d1330 0%, #1c2a55 40%, #3b4a80 56%, #b06a36 62%, #0c0f18 63%, #10131c 100%)',
       }}
     >
-      <fog attach="fog" args={['#141a2c', 55, 280]} />
-      <CameraRig />
-      <ambientLight intensity={0.55} color="#b8c4e0" />
-      <directionalLight position={[-30, 40, -20]} intensity={1.1} color="#bcc8e8" />
-      {/* cool fill from the camera side so the cars read */}
-      <directionalLight position={[12, 18, 35]} intensity={0.7} color="#9db2d8" />
-      <Backdrop />
-      <DriveRunner ctrl={ctrl} onStop={onStop} />
-    </Canvas>
+      {/* moon */}
+      <div className="absolute left-[14%] top-[16%] h-8 w-8 rounded-full bg-[#eef1f7] opacity-90 shadow-[0_0_28px_10px_rgba(182,194,226,0.35)]" />
+      {/* road */}
+      <div
+        className="absolute bottom-0 left-1/2 top-[63%] w-64 -translate-x-1/2 md:w-96"
+        style={{ background: '#191c26', clipPath: 'polygon(40% 0, 60% 0, 100% 100%, 0 100%)' }}
+      >
+        <div
+          ref={dashesRef}
+          className="absolute bottom-[-64px] top-[-64px] w-1"
+          style={{
+            left: 'calc(50% - 2px)',
+            background: 'repeating-linear-gradient(to bottom, #e6e8dd 0 18px, transparent 18px 64px)',
+          }}
+        />
+      </div>
+      <p className="absolute bottom-2 left-1/2 -translate-x-1/2 whitespace-nowrap font-mono text-[9px] uppercase tracking-[0.3em] text-zinc-600">
+        lite mode — 3d unavailable on this device
+      </p>
+    </div>
+  );
+}
+
+export default function RaceTrack({ ctrl, onStop }: RoadSceneProps) {
+  return (
+    <GLGuard fallback={<RaceLite ctrl={ctrl} onStop={onStop} />}>
+      <Canvas
+        camera={{ position: [PLAYER_LANE, 3.4, 10], fov: 55 }}
+        {...GL_PROPS}
+        onCreated={({ gl }) => {
+          gl.toneMappingExposure = 1.4;
+        }}
+      >
+        <Suspense fallback={null}>
+          <fog attach="fog" args={['#141a2c', 55, 280]} />
+          <CameraRig />
+          <ambientLight intensity={0.55} color="#b8c4e0" />
+          <directionalLight position={[-30, 40, -20]} intensity={1.1} color="#bcc8e8" />
+          {!LOD.skipFillLight && (
+            <directionalLight position={[12, 18, 35]} intensity={0.7} color="#9db2d8" />
+          )}
+          <Backdrop />
+          <DriveRunner ctrl={ctrl} onStop={onStop} />
+        </Suspense>
+      </Canvas>
+    </GLGuard>
   );
 }

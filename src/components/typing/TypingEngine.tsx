@@ -19,6 +19,19 @@ export interface TypingStats {
   totalKeystrokes: number;
 }
 
+/**
+ * One recorded keystroke. Captured from the very first run — the server
+ * recomputes WPM/accuracy/consistency from this and ignores mismatched
+ * client-claimed stats (anti-cheat). `t` is ms since the run's first keystroke;
+ * `ch` is the character ('\n' for Enter, '\b' for a delete); `ok` is whether it
+ * matched the expected character (always true for deletes).
+ */
+export interface Keystroke {
+  t: number;
+  ch: string;
+  ok: boolean;
+}
+
 const ZERO_STATS: TypingStats = {
   wpm: 0,
   accuracy: 100,
@@ -85,6 +98,8 @@ export interface TypingEngine {
   start: (text: string) => void;
   /** Swap in the next text chunk while keeping cumulative WPM/accuracy stats. */
   loadText: (text: string) => void;
+  /** The run's keystroke timeline, for a future server-side recompute. */
+  getTimeline: () => Keystroke[];
 }
 
 function countCorrect(typed: string, text: string): number {
@@ -111,6 +126,7 @@ export function useTypingEngine(options: TypingEngineOptions = {}): TypingEngine
   const correctKeysRef = useRef(0);
   const keystrokesRef = useRef(0);
   const completeRef = useRef(false);
+  const timelineRef = useRef<Keystroke[]>([]);
 
   const refreshStats = useCallback(() => {
     const elapsedMs = startTimeRef.current === null ? 0 : performance.now() - startTimeRef.current;
@@ -141,6 +157,7 @@ export function useTypingEngine(options: TypingEngineOptions = {}): TypingEngine
     correctKeysRef.current = 0;
     keystrokesRef.current = 0;
     completeRef.current = false;
+    timelineRef.current = [];
     setText(newText);
     setTyped('');
     setStats(ZERO_STATS);
@@ -176,6 +193,7 @@ export function useTypingEngine(options: TypingEngineOptions = {}): TypingEngine
       const expected = textRef.current[index];
       const correct = key === expected;
       keystrokesRef.current++;
+      timelineRef.current.push({ t: performance.now() - startTimeRef.current, ch: key, ok: correct });
 
       if (correct) {
         correctKeysRef.current++;
@@ -225,6 +243,9 @@ export function useTypingEngine(options: TypingEngineOptions = {}): TypingEngine
     const opts = optionsRef.current;
     if (opts.allowBackspace === false || completeRef.current) return;
     if (typedRef.current.length > 0) {
+      if (startTimeRef.current !== null) {
+        timelineRef.current.push({ t: performance.now() - startTimeRef.current, ch: '\b', ok: true });
+      }
       typedRef.current = typedRef.current.slice(0, -1);
       setTyped(typedRef.current);
       refreshStats();
@@ -269,6 +290,7 @@ export function useTypingEngine(options: TypingEngineOptions = {}): TypingEngine
   );
 
   const getTyped = useCallback(() => typedRef.current, []);
+  const getTimeline = useCallback(() => timelineRef.current, []);
 
   const previewValue = useCallback((value: string) => {
     // Display-only: mirror the IME's composing buffer so the user sees live
@@ -298,6 +320,7 @@ export function useTypingEngine(options: TypingEngineOptions = {}): TypingEngine
     previewValue,
     start,
     loadText,
+    getTimeline,
   };
 }
 
