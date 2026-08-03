@@ -67,7 +67,7 @@ export default function ResultsScreen({
   // ── Global / daily leaderboard: submit under the stored name, or ask for one ──
   const [name, setName] = useState<string | null>(getPlayerName());
   const [draft, setDraft] = useState('');
-  const [board, setBoard] = useState<'idle' | 'pending' | 'offline' | 'taken' | 'done'>('idle');
+  const [board, setBoard] = useState<'idle' | 'pending' | 'offline' | 'taken' | 'badword' | 'done'>('idle');
   const [rank, setRank] = useState<number | null>(null);
 
   useEffect(() => {
@@ -88,7 +88,7 @@ export default function ResultsScreen({
     run.then((r) => {
       if (!alive) return;
       if (!r) setBoard('offline');
-      else if ('error' in r) setBoard('taken');
+      else if ('error' in r) setBoard(r.error === 'bad-word' ? 'badword' : 'taken');
       else {
         setRank(r.rank);
         setBoard('done');
@@ -171,7 +171,7 @@ export default function ResultsScreen({
         onChange={(e) => setDraft(e.target.value)}
         onKeyDown={(e) => e.key === 'Enter' && joinBoard()}
         maxLength={16}
-        placeholder={board === 'taken' ? 'new name' : 'your name'}
+        placeholder={board === 'taken' || board === 'badword' ? 'choose another name' : 'your name'}
         aria-label="Leaderboard name"
         className="w-full border hairline bg-transparent px-3 py-2 font-mono text-sm text-ink outline-none placeholder:text-zinc-700 focus:border-volt sm:w-40"
       />
@@ -180,7 +180,7 @@ export default function ResultsScreen({
         disabled={draft.trim().length < 2}
         className="w-full border hairline px-4 py-2 font-mono text-xs font-bold uppercase tracking-[0.2em] text-ink transition-colors hover:border-volt hover:text-volt disabled:opacity-40 sm:w-auto"
       >
-        {board === 'taken' ? 'Retry' : 'Join'}
+        {board === 'taken' || board === 'badword' ? 'Retry' : 'Join'}
       </button>
     </div>
   );
@@ -286,9 +286,10 @@ export default function ResultsScreen({
               )}
               {board === 'offline' && 'leaderboard offline — score saved locally'}
               {board === 'taken' && <span className="text-red-400">name taken on another device</span>}
+              {board === 'badword' && <span className="text-red-400">that name isn't allowed — pick another</span>}
               {board === 'idle' && `posting as ${name}`}
             </p>
-            {board === 'taken' ? (
+            {board === 'taken' || board === 'badword' ? (
               nameField
             ) : (
               <button

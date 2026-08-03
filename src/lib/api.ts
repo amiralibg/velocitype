@@ -74,7 +74,10 @@ export async function fetchDailyBoard(day: string): Promise<Board> {
   return res.json();
 }
 
-export type SubmitResult = { rank: number; best: number } | { error: 'name-taken' } | null;
+export type SubmitResult =
+  | { rank: number; best: number }
+  | { error: 'name-taken' | 'bad-word' }
+  | null;
 
 export interface SubmitPayload {
   mode: Mode;
@@ -108,7 +111,11 @@ export async function submitRun(payload: SubmitPayload): Promise<SubmitResult> {
       }),
     });
     if (res.status === 409) return { error: 'name-taken' };
-    if (!res.ok) return null;
+    if (!res.ok) {
+      const body = await res.json().catch(() => null);
+      if (body?.error === 'bad word') return { error: 'bad-word' };
+      return null;
+    }
     return res.json();
   } catch {
     return null;
@@ -140,7 +147,11 @@ export async function submitDailyRun(
       }),
     });
     if (res.status === 409) return { error: 'name-taken' };
-    if (!res.ok) return null;
+    if (!res.ok) {
+      const body = await res.json().catch(() => null);
+      if (body?.error === 'bad word') return { error: 'bad-word' };
+      return null;
+    }
     return res.json();
   } catch {
     return null;

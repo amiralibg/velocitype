@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { pool } from '../db.js';
 import { rateLimit } from '../middleware.js';
 import { claimsMatch, MAX_WPM, recomputeFromTimeline } from '../scoring.js';
+import { containsBadWord } from '../badwords.js';
 
 /**
  * The leaderboard. One row per (name, mode, difficulty) — a submit only
@@ -89,11 +90,13 @@ scores.get('/daily', async (req, res) => {
 });
 
 scores.post('/daily', rateLimit(10), async (req, res) => {
-  const name = cleanName(req.body?.name);
+  const rawName = req.body?.name;
+  const name = cleanName(rawName);
   const key = typeof req.body?.key === 'string' ? req.body.key.slice(0, 64) : '';
   const day = typeof req.body?.day === 'string' ? req.body.day : '';
   const claimedWpm = Math.round(Number(req.body?.wpm));
   const claimedAcc = Math.round(Number(req.body?.accuracy));
+  if (containsBadWord(rawName)) return res.status(400).json({ error: 'bad word' });
   if (!name) return res.status(400).json({ error: 'bad name' });
   if (!key) return res.status(400).json({ error: 'bad key' });
   if (!DAY_RE.test(day)) return res.status(400).json({ error: 'bad day' });
@@ -151,11 +154,13 @@ scores.get('/', async (req, res) => {
 
 scores.post('/', rateLimit(10), async (req, res) => {
   const { mode, difficulty } = req.body ?? {};
-  const name = cleanName(req.body?.name);
+  const rawName = req.body?.name;
+  const name = cleanName(rawName);
   const key = typeof req.body?.key === 'string' ? req.body.key.slice(0, 64) : '';
   const value = Math.round(Number(req.body?.value));
   const claimedWpm = Math.round(Number(req.body?.wpm));
   const claimedAcc = Math.round(Number(req.body?.accuracy));
+  if (containsBadWord(rawName)) return res.status(400).json({ error: 'bad word' });
   if (!name) return res.status(400).json({ error: 'bad name' });
   if (!key) return res.status(400).json({ error: 'bad key' });
   if (!MODES.includes(mode) || !DIFFICULTIES.includes(difficulty))
