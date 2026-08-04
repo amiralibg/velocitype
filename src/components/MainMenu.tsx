@@ -81,11 +81,10 @@ export default function MainMenu({
                   sfx.select();
                   onDifficultyChange(d);
                 }}
-                className={`uppercase tracking-[0.25em] transition-colors ${
-                  difficulty === d
+                className={`uppercase tracking-[0.25em] transition-colors ${difficulty === d
                     ? 'text-volt underline decoration-2 underline-offset-8'
                     : 'text-mute hover:text-ink'
-                }`}
+                  }`}
               >
                 {d}
               </button>
@@ -238,11 +237,17 @@ export default function MainMenu({
 
       {/* ── Footer ──────────────────────────────────────────── */}
       <footer
-        className="animate-rise-in flex items-center justify-between gap-4 pt-5 font-mono text-[10px] uppercase tracking-[0.25em] text-zinc-700"
+        className="animate-rise-in flex items-center justify-between gap-4 pt-5 font-mono text-[12px] uppercase tracking-[0.25em] text-zinc-700"
         style={{ '--d': '1.1s' } as CSSProperties}
       >
-        <span>Local bests · global + daily board</span>
-        <span className="hidden text-right sm:block">Keyboard or touch — your call</span>
+        <a
+          href="https://github.com/amiralibg"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="text-right transition-colors hover:text-volt"
+        >
+          Built by Amirali Beigi
+        </a>
       </footer>
     </div>
   );
