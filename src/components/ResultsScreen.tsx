@@ -1,16 +1,24 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { CSSProperties } from 'react';
-import type { Difficulty, GameResult } from '../lib/types';
+import type { BoardDifficulty, GameResult } from '../lib/types';
 import type { AchievementId, XpAward } from '../lib/storage';
 import { formatTime } from '../lib/scoring';
 import { sfx } from '../lib/sfx';
 import { getPlayerName, setPlayerName, submitDailyRun, submitRun } from '../lib/api';
 import { achievementMeta } from '../lib/achievements';
 import { todayKey } from '../lib/daily';
+import { keyLabel, weakestKeys, wpmSeries } from '../lib/analysis';
+import { getKeyStats } from '../lib/storage';
+import { shareResult } from '../lib/sharecard';
+import type { ShareOutcome } from '../lib/sharecard';
+// aliased: `boardLabel` below is the global-vs-daily copy, a different thing
+import { boardLabel as axisLabel } from '../lib/types';
+import ResultsChart from './ResultsChart';
 
 interface ResultsScreenProps {
   result: GameResult;
-  difficulty: Difficulty;
+  /** Board axis this run posts to — the duration for timed Classic. */
+  difficulty: BoardDifficulty;
   isNewBest: boolean;
   nearMissWpm: number | null;
   xpAward: XpAward | null;
@@ -105,6 +113,36 @@ export default function ResultsScreen({
     setPlayerName(clean);
     setDraft('');
     setName(clean); // triggers the submit effect
+  };
+
+  // Game.finishGame already folded this run into the lifetime tallies before we
+  // mounted, so the weak-key list includes it.
+  const series = useMemo(
+    () => wpmSeries(result.timeline, result.timeSeconds * 1000),
+    [result.timeline, result.timeSeconds],
+  );
+  const weak = useMemo(() => weakestKeys(getKeyStats()), []);
+
+  const [shared, setShared] = useState<ShareOutcome | 'pending' | null>(null);
+  const share = async () => {
+    sfx.select();
+    setShared('pending');
+    setShared(
+      await shareResult({
+        wpm: result.wpm,
+        mode: `${result.daily ? 'Daily' : MODE_NAMES[result.mode]} · ${axisLabel(difficulty)}`,
+        stats: [
+          { label: 'accuracy', value: `${result.accuracy}%` },
+          { label: result.statLabel, value: result.statValue },
+        ],
+      }),
+    );
+  };
+  const SHARE_LABEL: Record<ShareOutcome | 'pending', string> = {
+    pending: 'Sharing…',
+    shared: 'Shared',
+    downloaded: 'Saved',
+    failed: 'Try again',
   };
 
   const stats = [
@@ -261,6 +299,45 @@ export default function ResultsScreen({
         ))}
       </div>
 
+      {/* ── Pace + weak keys ────────────────────────────────── */}
+      {(series.length > 1 || weak.length > 0) && (
+        <div
+          className="animate-rise-in grid gap-8 border-t hairline py-6 md:grid-cols-[3fr_2fr] md:gap-12"
+          style={{ '--d': '0.6s' } as CSSProperties}
+        >
+          {series.length > 1 && (
+            <div>
+              <p className="mb-3 font-mono text-[10px] uppercase tracking-[0.3em] text-mute">pace</p>
+              <ResultsChart series={series} />
+            </div>
+          )}
+          {weak.length > 0 && (
+            <div>
+              <p className="mb-3 font-mono text-[10px] uppercase tracking-[0.3em] text-mute">weakest keys</p>
+              <ul className="flex flex-col gap-2.5">
+                {weak.map((k) => (
+                  <li key={k.key} className="flex items-center gap-3 font-mono text-[11px] text-mute">
+                    <span className="flex h-7 w-7 shrink-0 items-center justify-center border hairline text-sm text-ink">
+                      {keyLabel(k.key)}
+                    </span>
+                    <span className="block h-1 flex-1 bg-red-400/15" aria-hidden>
+                      <span
+                        className="block h-full bg-red-400"
+                        style={{ width: `${Math.min(100, k.rate)}%` }}
+                      />
+                    </span>
+                    <span className="tabular w-20 shrink-0 text-right">{Math.round(k.rate)}% miss</span>
+                  </li>
+                ))}
+              </ul>
+              <p className="mt-3 font-mono text-[10px] uppercase tracking-[0.25em] text-zinc-700">
+                across your recent runs
+              </p>
+            </div>
+          )}
+        </div>
+      )}
+
       {/* ── Leaderboard strip ───────────────────────────────── */}
       <div
         className="animate-rise-in flex flex-col gap-3 border-t hairline py-4 md:flex-row md:items-center md:justify-between"
@@ -334,6 +411,13 @@ export default function ResultsScreen({
             className="flex-1 border hairline px-6 py-3 font-mono text-sm font-bold uppercase tracking-[0.2em] text-ink transition-colors duration-150 hover:border-ink md:flex-none md:px-9"
           >
             Change mode
+          </button>
+          <button
+            onClick={share}
+            disabled={shared === 'pending'}
+            className="flex-1 border hairline px-6 py-3 font-mono text-sm font-bold uppercase tracking-[0.2em] text-ink transition-colors duration-150 hover:border-volt hover:text-volt disabled:opacity-40 md:flex-none md:px-9"
+          >
+            {shared ? SHARE_LABEL[shared] : 'Share'}
           </button>
         </div>
       </div>

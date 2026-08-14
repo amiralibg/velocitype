@@ -26,7 +26,6 @@ Still open (not built):
   daily uses Classic WPM×acc from server recompute)
 - Redis rate-limit / sorted-set caching
 - Friends leaderboard, seasons, cosmetic unlocks
-- Personal stats / history graphs
 
 ---
 
@@ -51,7 +50,11 @@ Century, Yeti Slayer, Clean Compile, Week Warrior, Day One.
 
 Menu CTA → Classic medium with date seed; daily board API; local streak counter.
 
-### 5. Personal stats / history — NOT BUILT
+### 5. Personal stats / history — DONE
+
+Stats screen (menu → stats): level/XP/runs headline, WPM + accuracy trend
+charts across recent runs, per-board-axis personal bests, weakest keys, recent
+run history, and the full achievement list.
 
 ### 6. Juice — DONE (light)
 

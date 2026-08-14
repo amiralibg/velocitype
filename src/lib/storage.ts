@@ -1,4 +1,6 @@
-import type { Difficulty, Mode } from './types';
+import type { BoardDifficulty, Mode } from './types';
+import type { KeyStat } from './analysis';
+import { mergeKeyStats } from './analysis';
 
 const KEY = 'velocitype-best-scores-v1';
 
@@ -19,16 +21,16 @@ function load(): Store {
   }
 }
 
-function slot(mode: Mode, difficulty: Difficulty): string {
+function slot(mode: Mode, difficulty: BoardDifficulty): string {
   return `${mode}:${difficulty}`;
 }
 
-export function getBest(mode: Mode, difficulty: Difficulty): BestScore | null {
+export function getBest(mode: Mode, difficulty: BoardDifficulty): BestScore | null {
   return load()[slot(mode, difficulty)] ?? null;
 }
 
 /** Saves the score if it beats the stored best. Returns true when it is a new best. */
-export function saveBest(mode: Mode, difficulty: Difficulty, score: number, wpm: number): boolean {
+export function saveBest(mode: Mode, difficulty: BoardDifficulty, score: number, wpm: number): boolean {
   const store = load();
   const key = slot(mode, difficulty);
   const prev = store[key];
@@ -146,6 +148,66 @@ export function recordDailyClear(day: string, yesterday: string): number {
     /* ignore */
   }
   return s.count;
+}
+
+/* ------------------------------------------------------------------ */
+/* Run history + per-key accuracy                                      */
+/* ------------------------------------------------------------------ */
+
+const RUNS_KEY = 'velocitype-runs-v1';
+const KEYSTATS_KEY = 'velocitype-keystats-v1';
+const MAX_RUNS = 100;
+
+export interface RunRecord {
+  /** Epoch ms. */
+  ts: number;
+  mode: Mode;
+  difficulty: BoardDifficulty;
+  wpm: number;
+  accuracy: number;
+  durationMs: number;
+}
+
+/** Most recent last. Aggregates only — raw timelines are far too big to keep. */
+export function getRuns(): RunRecord[] {
+  try {
+    const raw = localStorage.getItem(RUNS_KEY);
+    if (raw) return JSON.parse(raw) as RunRecord[];
+  } catch {
+    /* ignore */
+  }
+  return [];
+}
+
+export function recordRun(run: RunRecord): void {
+  const runs = getRuns();
+  runs.push(run);
+  try {
+    localStorage.setItem(RUNS_KEY, JSON.stringify(runs.slice(-MAX_RUNS)));
+  } catch {
+    /* ignore */
+  }
+}
+
+/** Lifetime hits/misses per expected character — the weak-key list reads this. */
+export function getKeyStats(): Record<string, KeyStat> {
+  try {
+    const raw = localStorage.getItem(KEYSTATS_KEY);
+    if (raw) return JSON.parse(raw) as Record<string, KeyStat>;
+  } catch {
+    /* ignore */
+  }
+  return {};
+}
+
+export function addKeyStats(delta: Record<string, KeyStat>): Record<string, KeyStat> {
+  const merged = mergeKeyStats(getKeyStats(), delta);
+  try {
+    localStorage.setItem(KEYSTATS_KEY, JSON.stringify(merged));
+  } catch {
+    /* ignore */
+  }
+  return merged;
 }
 
 /* ------------------------------------------------------------------ */

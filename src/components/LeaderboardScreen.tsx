@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
-import type { Difficulty, Mode } from '../lib/types';
+import type { BoardDifficulty, Difficulty, Mode } from '../lib/types';
+import { boardLabel } from '../lib/types';
 import { fetchBoard, fetchDailyBoard, getPlayerName } from '../lib/api';
 import type { Board } from '../lib/api';
 import { formatDayLabel, todayKey } from '../lib/daily';
@@ -14,10 +15,12 @@ const MODES: { id: Mode; name: string }[] = [
   { id: 'code', name: 'Code' },
 ];
 const DIFFICULTIES: Difficulty[] = ['easy', 'medium', 'hard'];
+/** Classic also has a board per timed duration; every other mode is word-tier only. */
+const CLASSIC_AXES: BoardDifficulty[] = ['t15', 't30', 't60', ...DIFFICULTIES];
 
 interface LeaderboardScreenProps {
   initialMode: Mode;
-  initialDifficulty: Difficulty;
+  initialDifficulty: BoardDifficulty;
   initialTab?: 'global' | 'daily';
   onBack: () => void;
 }
@@ -30,7 +33,7 @@ export default function LeaderboardScreen({
 }: LeaderboardScreenProps) {
   const [tab, setTab] = useState<'global' | 'daily'>(initialTab);
   const [mode, setMode] = useState<Mode>(initialMode);
-  const [difficulty, setDifficulty] = useState<Difficulty>(initialDifficulty);
+  const [difficulty, setDifficulty] = useState<BoardDifficulty>(initialDifficulty);
   const [status, setStatus] = useState<'loading' | 'error' | 'ok'>('loading');
   const [data, setData] = useState<Board | null>(null);
   const [reload, setReload] = useState(0);
@@ -90,7 +93,13 @@ export default function LeaderboardScreen({
             {MODES.map((m) => (
               <button
                 key={m.id}
-                onClick={() => setMode(m.id)}
+                onClick={() => {
+                  setMode(m.id);
+                  // Only Classic has timed boards — carry over a word tier instead.
+                  if (m.id !== 'classic' && !DIFFICULTIES.includes(difficulty as Difficulty)) {
+                    setDifficulty('medium');
+                  }
+                }}
                 className={`shrink-0 whitespace-nowrap font-mono text-[11px] uppercase tracking-[0.2em] transition-colors ${
                   mode === m.id ? 'text-volt underline decoration-2 underline-offset-8' : 'text-mute hover:text-ink'
                 }`}
@@ -99,16 +108,16 @@ export default function LeaderboardScreen({
               </button>
             ))}
           </div>
-          <div className="flex gap-4 md:gap-5">
-            {DIFFICULTIES.map((d) => (
+          <div className="-mx-1 flex shrink-0 gap-4 overflow-x-auto px-1 pb-1 md:gap-5 md:overflow-visible md:pb-0">
+            {(mode === 'classic' ? CLASSIC_AXES : DIFFICULTIES).map((d) => (
               <button
                 key={d}
                 onClick={() => setDifficulty(d)}
-                className={`font-mono text-[11px] uppercase tracking-[0.2em] transition-colors ${
+                className={`shrink-0 whitespace-nowrap font-mono text-[11px] uppercase tracking-[0.2em] transition-colors ${
                   difficulty === d ? 'text-volt underline decoration-2 underline-offset-8' : 'text-mute hover:text-ink'
                 }`}
               >
-                {d}
+                {boardLabel(d)}
               </button>
             ))}
           </div>

@@ -104,6 +104,7 @@ export default function CodeMode({ difficulty, onFinish, onQuit }: ModeProps) {
       <div className="flex items-center justify-between gap-3 border-b hairline pb-4 font-mono text-[11px] uppercase tracking-[0.25em] text-mute">
         <BackButton onClick={onQuit} />
         <span className="text-right">
+          <span className="hidden text-zinc-700 md:inline">tab · restart&nbsp;&nbsp;&nbsp;</span>
           05 — code · {difficulty} ·{' '}
           <button
             onClick={() => {

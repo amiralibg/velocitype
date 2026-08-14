@@ -221,7 +221,10 @@ export default function DisappearMode({ difficulty, onFinish, onQuit }: ModeProp
       {/* ── Header strip ────────────────────────────────────── */}
       <div className="flex items-center justify-between border-b hairline pb-4 font-mono text-[11px] uppercase tracking-[0.25em] text-mute">
         <BackButton onClick={onQuit} />
-        <span>04 — ghost text · {difficulty}</span>
+        <div className="flex items-center gap-5">
+          <span className="hidden text-zinc-700 md:inline">tab · restart</span>
+          <span>04 — ghost text · {difficulty}</span>
+        </div>
       </div>
 
       <div className="flex flex-wrap items-baseline gap-x-6 gap-y-3 py-6 font-mono md:gap-12 md:py-8">

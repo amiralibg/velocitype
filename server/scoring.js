@@ -4,7 +4,8 @@
  * from the keystroke timeline and rejects inhuman or empty runs.
  */
 
-const DIFFICULTY_MULT = { easy: 1.0, medium: 1.3, hard: 1.6 };
+// Timed boards run on the medium word tier, so they carry medium's weight.
+const DIFFICULTY_MULT = { easy: 1.0, medium: 1.3, hard: 1.6, t15: 1.3, t30: 1.3, t60: 1.3 };
 const MODE_MULT = { classic: 1.0, race: 1.1, disappear: 1.1, boss: 1.15, code: 1.25 };
 
 const MAX_WPM = 280;
@@ -39,8 +40,11 @@ export function canonicalScore(mode, difficulty, wpm, accuracy, cf) {
  * Returns null when the timeline is unusable.
  *
  * @param {Array<{ t: number, ch: string, ok: boolean }>} timeline
+ * @param {number} [windowMs] Fixed scoring window for timed runs. The run is
+ *   scored over at least this long, so stopping early lowers WPM instead of
+ *   inflating it. Omit for runs that end when the text does.
  */
-export function recomputeFromTimeline(timeline) {
+export function recomputeFromTimeline(timeline, windowMs) {
   if (!Array.isArray(timeline) || timeline.length < MIN_KEYS || timeline.length > MAX_TIMELINE) {
     return null;
   }
@@ -66,8 +70,10 @@ export function recomputeFromTimeline(timeline) {
   }
   if (total < MIN_KEYS) return null;
 
-  const elapsedMs = timeline[timeline.length - 1].t;
-  if (elapsedMs < 1000) return null;
+  const lastKeyMs = timeline[timeline.length - 1].t;
+  if (lastKeyMs < 1000) return null;
+  // A timed run occupies its whole window even if the player stopped early.
+  const elapsedMs = windowMs ? Math.max(lastKeyMs, windowMs) : lastKeyMs;
 
   const wpm = Math.round(correctChars / 5 / (elapsedMs / 60000));
   const accuracy = Math.round((correct / total) * 100);
