@@ -393,13 +393,18 @@ export default function ResultsScreen({
             </>
           )}
         </p>
-        <div className="animate-rise-in flex w-full gap-3 md:w-auto" style={{ '--d': '0.85s' } as CSSProperties}>
+        {/* Three equal columns are too narrow for "change mode" on a phone, so
+            the primary action takes its own row and the other two share one. */}
+        <div
+          className="animate-rise-in grid w-full grid-cols-2 gap-3 md:flex md:w-auto"
+          style={{ '--d': '0.85s' } as CSSProperties}
+        >
           <button
             onClick={() => {
               sfx.select();
               onPlayAgain();
             }}
-            className="flex-1 bg-volt px-6 py-3 font-mono text-sm font-bold uppercase tracking-[0.2em] text-coal transition-transform duration-150 hover:-translate-y-0.5 md:flex-none md:px-9"
+            className="col-span-2 whitespace-nowrap bg-volt px-4 py-3 font-mono text-xs font-bold uppercase tracking-[0.2em] text-coal transition-transform duration-150 hover:-translate-y-0.5 md:col-span-1 md:px-9 md:text-sm"
           >
             Play again
           </button>
@@ -408,14 +413,14 @@ export default function ResultsScreen({
               sfx.select();
               onChangeMode();
             }}
-            className="flex-1 border hairline px-6 py-3 font-mono text-sm font-bold uppercase tracking-[0.2em] text-ink transition-colors duration-150 hover:border-ink md:flex-none md:px-9"
+            className="whitespace-nowrap border hairline px-4 py-3 font-mono text-xs font-bold uppercase tracking-[0.2em] text-ink transition-colors duration-150 hover:border-ink md:px-9 md:text-sm"
           >
             Change mode
           </button>
           <button
             onClick={share}
             disabled={shared === 'pending'}
-            className="flex-1 border hairline px-6 py-3 font-mono text-sm font-bold uppercase tracking-[0.2em] text-ink transition-colors duration-150 hover:border-volt hover:text-volt disabled:opacity-40 md:flex-none md:px-9"
+            className="whitespace-nowrap border hairline px-4 py-3 font-mono text-xs font-bold uppercase tracking-[0.2em] text-ink transition-colors duration-150 hover:border-volt hover:text-volt disabled:opacity-40 md:px-9 md:text-sm"
           >
             {shared ? SHARE_LABEL[shared] : 'Share'}
           </button>
