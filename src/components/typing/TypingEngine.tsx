@@ -25,11 +25,16 @@ export interface TypingStats {
  * client-claimed stats (anti-cheat). `t` is ms since the run's first keystroke;
  * `ch` is the character ('\n' for Enter, '\b' for a delete); `ok` is whether it
  * matched the expected character (always true for deletes).
+ *
+ * `exp` is the character that *should* have been typed. Per-key weakness analysis
+ * needs it: hitting 'n' when 'b' was wanted is a miss on 'b', not on 'n', and `ch`
+ * alone can't tell those apart. Absent on deletes.
  */
 export interface Keystroke {
   t: number;
   ch: string;
   ok: boolean;
+  exp?: string;
 }
 
 const ZERO_STATS: TypingStats = {
@@ -193,7 +198,12 @@ export function useTypingEngine(options: TypingEngineOptions = {}): TypingEngine
       const expected = textRef.current[index];
       const correct = key === expected;
       keystrokesRef.current++;
-      timelineRef.current.push({ t: performance.now() - startTimeRef.current, ch: key, ok: correct });
+      timelineRef.current.push({
+        t: performance.now() - startTimeRef.current,
+        ch: key,
+        ok: correct,
+        exp: expected,
+      });
 
       if (correct) {
         correctKeysRef.current++;

@@ -16,9 +16,14 @@ import { containsBadWord } from '../badwords.js';
  * per-mode boards; the daily board uses the recomputed Classic score.
  */
 
-// keep in sync with src/lib/types.ts
+// keep in sync with src/lib/types.ts (Mode / BoardDifficulty)
 export const MODES = ['classic', 'race', 'boss', 'disappear', 'code'];
-export const DIFFICULTIES = ['easy', 'medium', 'hard'];
+// Word tiers, plus one board per timed-Classic duration. Timed runs always use
+// the medium word tier, so each duration is a single fair board.
+export const DIFFICULTIES = ['easy', 'medium', 'hard', 't15', 't30', 't60'];
+
+/** Scoring window for the timed boards — see validateRun. */
+const TIMED_MS = { t15: 15_000, t30: 30_000, t60: 60_000 };
 
 const MAX_VALUE = 1_000_000; // generous cap across all per-mode scores
 const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -53,9 +58,15 @@ async function dailyRankOf(day, name) {
   return rows[0] ? { rank: Number(rows[0].rank), value: Number(rows[0].value) } : null;
 }
 
-/** Validate timeline + claimed stats. Returns recomputed fields or an error string. */
-function validateRun(timeline, claimedWpm, claimedAcc) {
-  const computed = recomputeFromTimeline(timeline);
+/**
+ * Validate timeline + claimed stats. Returns recomputed fields or an error string.
+ *
+ * `windowMs` (timed boards only) scores the run over its full duration rather
+ * than up to the last keystroke — otherwise typing a handful of words very fast
+ * and then stopping would post a huge WPM to a 30s board.
+ */
+function validateRun(timeline, claimedWpm, claimedAcc, windowMs) {
+  const computed = recomputeFromTimeline(timeline, windowMs);
   if (!computed) return { error: 'bad timeline' };
   if (!claimsMatch(computed, claimedWpm, claimedAcc)) return { error: 'stats mismatch' };
   return { computed };
@@ -171,7 +182,7 @@ scores.post('/', rateLimit(10), async (req, res) => {
   if (!Number.isFinite(claimedAcc) || claimedAcc < 1 || claimedAcc > 100)
     return res.status(400).json({ error: 'bad accuracy' });
 
-  const check = validateRun(req.body?.timeline, claimedWpm, claimedAcc);
+  const check = validateRun(req.body?.timeline, claimedWpm, claimedAcc, TIMED_MS[difficulty]);
   if (check.error) return res.status(400).json({ error: check.error });
   const { wpm, accuracy } = check.computed;
 

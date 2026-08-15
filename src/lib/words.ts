@@ -25,6 +25,16 @@ export function classicParagraph(difficulty: Difficulty, seed?: number | string)
   return generate({ difficulty, count: PARAGRAPH_WORDS[difficulty], seed });
 }
 
+/**
+ * A word run for timed Classic, long enough that nobody types past the end
+ * (5 words/sec ≈ 300 WPM, comfortably past the human record). The tier is fixed
+ * at medium regardless of the menu difficulty — a timed board is one shared
+ * comparison, and easier words would just inflate it.
+ */
+export function timedParagraph(seconds: number, seed?: number | string): string {
+  return generate({ difficulty: 'medium', count: seconds * 5 + 20, seed });
+}
+
 /** A short word run for one Race lap. */
 export function randomRaceSentence(seed?: number | string): string {
   return generate({ difficulty: 'easy', count: 8, seed });

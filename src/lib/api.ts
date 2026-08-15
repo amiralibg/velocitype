@@ -1,4 +1,4 @@
-import type { Difficulty, Mode } from './types';
+import type { BoardDifficulty, Difficulty, Mode } from './types';
 import type { Keystroke } from '../components/typing/TypingEngine';
 
 /**
@@ -56,7 +56,7 @@ export interface Board {
   me: { rank: number; value: number } | null;
 }
 
-export async function fetchBoard(mode: Mode, difficulty: Difficulty): Promise<Board> {
+export async function fetchBoard(mode: Mode, difficulty: BoardDifficulty): Promise<Board> {
   const q = new URLSearchParams({ mode, difficulty });
   const name = getPlayerName();
   if (name) q.set('name', name);
@@ -81,7 +81,7 @@ export type SubmitResult =
 
 export interface SubmitPayload {
   mode: Mode;
-  difficulty: Difficulty;
+  difficulty: BoardDifficulty;
   value: number;
   wpm: number;
   accuracy: number;
@@ -159,7 +159,7 @@ export async function submitDailyRun(
 }
 
 /** Fire-and-forget anonymous analytics ping. */
-export function ping(kind: 'run_start' | 'run_end', mode: Mode, difficulty: Difficulty, value?: number) {
+export function ping(kind: 'run_start' | 'run_end', mode: Mode, difficulty: BoardDifficulty, value?: number) {
   try {
     void fetch(`${BASE}/events`, {
       method: 'POST',

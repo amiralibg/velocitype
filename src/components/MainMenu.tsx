@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { CSSProperties } from 'react';
-import type { Difficulty, Mode } from '../lib/types';
+import type { ClassicFormat, Difficulty, Mode } from '../lib/types';
+import { boardKey } from '../lib/types';
 import { getAchievements, getBest, getProfile, getStreak, levelProgress } from '../lib/storage';
 import { ACHIEVEMENTS } from '../lib/achievements';
 import { todayKey } from '../lib/daily';
@@ -8,10 +9,13 @@ import { sfx } from '../lib/sfx';
 
 interface MainMenuProps {
   difficulty: Difficulty;
+  format: ClassicFormat;
   onDifficultyChange: (d: Difficulty) => void;
+  onFormatChange: (f: ClassicFormat) => void;
   onSelectMode: (m: Mode) => void;
   onStartDaily: () => void;
   onShowBoard: (tab?: 'global' | 'daily') => void;
+  onShowStats: () => void;
 }
 
 const MODES: { id: Mode; index: string; name: string; description: string }[] = [
@@ -48,14 +52,20 @@ const MODES: { id: Mode; index: string; name: string; description: string }[] = 
 ];
 
 const DIFFICULTIES: Difficulty[] = ['easy', 'medium', 'hard'];
+const FORMATS: ClassicFormat[] = [15, 30, 60, 'words'];
 const TITLE = 'VELOCITYPE';
+
+const formatLabel = (f: ClassicFormat) => (f === 'words' ? 'words' : `${f}s`);
 
 export default function MainMenu({
   difficulty,
+  format,
   onDifficultyChange,
+  onFormatChange,
   onSelectMode,
   onStartDaily,
   onShowBoard,
+  onShowStats,
 }: MainMenuProps) {
   const [muted, setMuted] = useState(sfx.muted);
   const { level, into, needed } = levelProgress(getProfile().totalXp);
@@ -73,6 +83,25 @@ export default function MainMenu({
       >
         <span>Velocitype&reg; — a typing arcade</span>
         <div className="flex flex-wrap items-center justify-between gap-x-5 gap-y-2 md:justify-end md:gap-7">
+          {/* Classic format — duration, or the old fixed word count. */}
+          <div className="flex items-center gap-4 md:gap-5">
+            {FORMATS.map((f) => (
+              <button
+                key={String(f)}
+                onClick={() => {
+                  sfx.select();
+                  onFormatChange(f);
+                }}
+                className={`tracking-[0.25em] transition-colors ${format === f
+                    ? 'text-volt underline decoration-2 underline-offset-8'
+                    : 'text-mute hover:text-ink'
+                  }`}
+              >
+                {formatLabel(f)}
+              </button>
+            ))}
+          </div>
+          <span className="hidden h-3 w-px bg-zinc-800 md:block" aria-hidden />
           <div className="flex items-center gap-4 md:gap-5">
             {DIFFICULTIES.map((d) => (
               <button
@@ -99,6 +128,15 @@ export default function MainMenu({
               className="border hairline px-3 py-1 transition-colors hover:border-volt hover:text-volt"
             >
               leaderboard
+            </button>
+            <button
+              onClick={() => {
+                sfx.select();
+                onShowStats();
+              }}
+              className="border hairline px-3 py-1 transition-colors hover:border-volt hover:text-volt"
+            >
+              stats
             </button>
             <button
               onClick={() => {
@@ -206,7 +244,9 @@ export default function MainMenu({
       {/* ── Mode index ──────────────────────────────────────── */}
       <nav className="border-t hairline">
         {MODES.map((m, i) => {
-          const best = getBest(m.id, difficulty);
+          // Classic keeps a separate best per format — a 30s run and a 45-word
+          // run aren't the same test and shouldn't overwrite each other.
+          const best = getBest(m.id, m.id === 'classic' ? boardKey(difficulty, format) : difficulty);
           return (
             <button
               key={m.id}
@@ -237,16 +277,23 @@ export default function MainMenu({
 
       {/* ── Footer ──────────────────────────────────────────── */}
       <footer
-        className="animate-rise-in flex items-center justify-between gap-4 pt-5 font-mono text-[12px] uppercase tracking-[0.25em] text-zinc-700"
+        className="animate-rise-in flex flex-wrap items-center justify-center gap-x-1.5 gap-y-2 pt-5 text-sm text-mute"
         style={{ '--d': '1.1s' } as CSSProperties}
       >
+        <span>Built by</span>
         <a
-          href="https://github.com/amiralibg"
+          href="https://x.com/_amiralibgi"
           target="_blank"
           rel="noopener noreferrer"
-          className="text-right transition-colors hover:text-volt"
+          className="flex items-center gap-1.5 font-medium text-ink underline decoration-zinc-700 underline-offset-2 transition hover:text-volt hover:decoration-volt/60"
         >
-          Built by Amirali Beigi
+          <img
+            src="/amirali.jpg"
+            alt=""
+            loading="lazy"
+            className="size-5 rounded-full object-cover"
+          />
+          amiralibgi
         </a>
       </footer>
     </div>
